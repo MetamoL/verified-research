@@ -1,29 +1,36 @@
+[日本語](README.md) | [English](README.en.md)
+
 # verified-research
 
-An agent skill for Claude Code, Codex, and other agents that read `SKILL.md`, for web research you can audit. Every claim in the answer carries a footnote with a sentence copied verbatim from the source, and a script fetches each page and checks that the sentence is really there. Answers that rest on a judgment or on conflicting sources get a second, cold read by a fresh subagent.
+Web 調査の答えのすべての主張に、原文どおりの引用つき出典を付けさせる AI エージェント用のスキルです。Claude Code・Codex など、`SKILL.md` を読むエージェントで使えます。付属スクリプトが各ページを実際に取得してその文がページ上に載っているかを照合し、判断が絡む問いや情報源が食い違う問いは、別のサブエージェントが先入観なしで読み直します（Cold read）。
 
-It leaves *how* to search to the model. It only governs what reaches you: checkable sources, primary sources over repetition, and an explicit **Unverified** section for whatever could not be checked.
+検索の仕方自体はモデルに任せ、あなたに届く結果の品質だけを管理します。具体的には、検証可能な出典・二次まとめより一次情報・確認できなかったものを明示する **Unverified（未確認）** セクションを徹底します。
 
 ```
 [^1]: https://developers.google.com/custom-search/v1/overview "Existing Custom Search JSON API customers have until January 1, 2027 to transition to an alternative solution."
 ```
 
-## Example
+## 実例
 
-From the [evaluation](eval/), asked in Japanese: *What do large Japanese cohort studies show about sleep duration and mortality?* (translated, trimmed)
+[評価テスト](eval/) からの抜粋。質問：*日本の大規模コホート研究では、睡眠時間と死亡リスクについて何が示されているか？*（要約）
 
-| Without the skill | With the skill |
+| スキルなし | スキルあり |
 |---|---|
-| The JACC study found a **U-shaped** relationship: mortality was lowest at 7 hours, and both short (≤4 h) and long (≥10 h) sleep raised it. | Mortality is lowest around 7 hours, and **long sleep is consistently linked to higher risk**. **Short sleep is not**: JACC found a U-shape, but in the JPHC cohort short sleep showed no higher risk after adjustment. A pooled Asian analysis found a J-shape, weighted to long sleep. |
-| Sources: a health foundation's summary page, a Spanish news summary | Sources: the JACC and JPHC papers and the pooled analysis, each quote checked against the page; an Unverified section lists what was not checked |
+| JACC 研究では **U字型** の関連が見られ、7時間で死亡リスクが最も低く、短時間（4時間以下）と長時間（10時間以上）のどちらでもリスクが上がった。 | 死亡リスクは7時間前後が最も低く、**長時間睡眠は一貫してリスク上昇と関連している**。**短時間睡眠は一貫していない**：JACC では U字型だったが、JPHC コホートでは調整後に短時間睡眠のリスク上昇は見られなかった。アジアのプール解析でも長時間側に寄った J字型となっている。 |
+| 出典：健康財団のまとめページ、スペイン語のニュース要約 | 出典：JACC・JPHC の原著論文とプール解析。すべての引用をページ本文と照合し、確認できなかった点は Unverified に明記 |
 
-The cold read found the cohort that disagreed and rewrote the conclusion.
+先入観なしの再読（Cold read）で結果が食い違うコホート研究が見つかり、結論が書き換わりました。
 
-## Why
+## なぜこのスキルを使うのか
 
-In a 100-question test with Claude Code and Codex ([eval](eval/)), models asked for verbatim quotes rarely invented one. The bigger gap: without the skill, 11–16% of citations pointed to pages nothing could open, so no one could check them; with it, almost none. For Codex, the skill also cut quotes that do not support their claim by about a third (judged blind by two models); Claude Code was already good at that. Judgment questions get a cold read that rewrote several conclusions. The trade is speed: about 2–2.5× the time.
+Claude Code と Codex で行った 100 問の評価（[eval](eval/)）では、原文引用を指示しただけでもモデルが引用文を捏造するケースはまれでした。より大きかった差は次の点です。
 
-## Install
+- スキルなしでは、出典の **11〜16%** が検証スクリプトから開けない（検証できない）ページを指していたのに対し、スキルありではほぼゼロに減りました。
+- Codex では、引用元の主張を実際には裏付けていない引用を **約 3 分の 1** 削減できました（2 モデルによるブラインド判定。Claude Code はもともとこの精度が高い結果でした）。
+- 判断を要する問いでは、Cold read によって複数の結論が書き換わりました。
+- トレードオフは実行時間で、おおよそ **2〜2.5 倍** かかります。
+
+## 導入
 
 **Claude Code**
 
@@ -32,41 +39,40 @@ In a 100-question test with Claude Code and Codex ([eval](eval/)), models asked 
 /plugin install verified-research@metamol
 ```
 
-**Codex and other agents**
+**Codex・そのほかのエージェント**
 
 ```
 npx skills add MetamoL/verified-research
 ```
 
-It asks which agents to install for. Add `-g` to make it available in every project.
+どのエージェントへ入れるか聞かれます。すべてのプロジェクトで使うときは `-g` を付けてください。
 
-**By hand:** clone this repository into your agent's skills folder (`~/.claude/skills/` for Claude Code, `~/.agents/skills/` for Codex).
+**手で置く場合**：各エージェントのスキルフォルダ（Claude Code は `~/.claude/skills/`、Codex は `~/.agents/skills/`）へ clone します。
 
 ```
 git clone https://github.com/MetamoL/verified-research ~/.claude/skills/verified-research
 ```
 
-Needs Python 3. Optional, installed when the script asks:
+Python 3 が必要です。以下は任意で、必要になったときにスクリプトが案内します。
 
-- `pip install pdfminer.six` for PDF sources
-- `pip install playwright && playwright install chromium` for pages rendered by JavaScript
+- PDF の出典を照合する場合：`pip install pdfminer.six`
+- JavaScript で描画されるページを照合する場合：`pip install playwright && playwright install chromium`
 
-Sites that refuse automated readers are respected, not bypassed: the agent is told to cite a machine-readable copy (official API, DOI page, archive) or list the claim as unverified.
+自動取得を拒否するサイトは回避せず尊重します。機械可読な別の公式コピー（公式 API・DOI ページ・アーカイブ等）を引用するか、確認できなかった主張として Unverified に記載する方針です。
 
-## Optional: claim-vs-quote check
+## オプション：主張と引用の整合チェック
 
 ```
-$env:GEMINI_API_KEY = '...'   # or set it as a user environment variable
+$env:GEMINI_API_KEY = '...'   # またはユーザー環境変数に設定
 python -X utf8 verify_quotes.py --check-support [--support-threshold 0.7] answer.md
 ```
-After the string match, `--check-support` asks the Gemini Decision 2 API whether each verified quote actually supports the sentence in the answer that cites it (a quote lifted out of context, or a claim stretched beyond it, scores low). Scores below the threshold (default 0.70) fail with exit 1; footnotes no body sentence cites are reported as `UNREFERENCED` and never sent. It needs no extra packages, only the key, and it is off by default.
 
-It is a fast second check for public material, not a substitute for the cold read: it judges one quote against one claim and does not weigh sources or search for counter-evidence. The claim, the quote and an excerpt of the page are sent to Google; on the free tier that data may be used to improve Google's products, so do not run it on private or confidential text.
+文字列一致の確認後に `--check-support` を付けると、Gemini Decision 2 API が「照合できた引用は、その引用を付けている本文の主張を本当に裏付けているか」を判定します（文脈から切り取られた引用や、引用より踏み込みすぎた主張は低スコアになります）。スコアがしきい値（既定 0.70）を下回ると終了コード 1 で失敗し、本文から参照されていない脚注は `UNREFERENCED` として報告され API には送信されません。追加パッケージは不要（API キーのみ）で、既定ではオフです。
 
-## 日本語
+これは公開資料向けの高速な二重チェックであり、反証検索や情報源の重み付けを行う Cold read の代わりにはなりません。主張・引用・ページ抜粋が Google に送信され、無料枠では Google 製品の改善に利用される可能性があるため、非公開・機密文書には使わないでください。
 
-Web 調査の答えのすべての主張に、原文どおりの引用つきの出典を付けさせる AI エージェント用のスキルです。Claude Code・Codex など、`SKILL.md` を読むエージェントで使えます。引用がページに本当に載っているかをスクリプトで照合し、判断が絡むときは別のエージェントに読み直させます。検索の仕方はモデルに任せます。Claude Code と Codex で行った100問の評価結果は [eval](eval/)。導入は上の Install のとおりです。任意で `--check-support` を付けると、Gemini Decision 2 API が「その引用は、引用元の主張を本当に裏付けているか」を判定します（公開資料向けの高速な二重チェックで、反証検索を含む Cold read の代わりにはなりません。主張・引用・ページ抜粋が Google に送られ、無料枠ではデータが改善に使われる可能性があります）。ほかのスキルは [MetamoL/skills](https://github.com/MetamoL/skills) にまとめています。
+ほかのスキルは [MetamoL/skills](https://github.com/MetamoL/skills) にまとめています。
 
-## License
+## ライセンス
 
-[MIT](LICENSE). Free to use, modify and redistribute; keep the copyright notice. 自由に使い、改変し、再配布できます（著作権表示を残してください）。
+[MIT](LICENSE)。著作権表示を残せば、自由に使い、改変し、再配布できます。
