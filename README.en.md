@@ -55,13 +55,26 @@ Needs Python 3. Optional, installed when the script asks:
 
 Sites that refuse automated readers are respected, not bypassed: the agent is told to cite a machine-readable copy (official API, DOI page, archive) or list the claim as unverified.
 
+## Figures that exist only in an image (bar charts and the like)
+
+When a figure appears only inside an image, such as a benchmark bar chart, a footnote can cite the image. No extra API or cost.
+
+```
+python -X utf8 verify_quotes.py --images URL                               # list the page's images as "URL | alt"
+python -X utf8 verify_quotes.py --download-image IMAGE_URL [--out PATH]    # save an image and print its path
+
+[^2]: https://example.com/article [image: https://example.com/chart.png] "1440p, max settings: 155.7 fps average, 120.9 fps 1% low"
+```
+
+The script checks only that the image is on that page and loads as an image. The agent reads the figures by looking at the image, and in the cold read a different model (or a separate pass) reads the same image again to catch misreadings.
+
 ## Optional: claim-vs-quote check
 
 ```
 $env:GEMINI_API_KEY = '...'   # or set it as a user environment variable
 python -X utf8 verify_quotes.py --check-support [--support-threshold 0.7] answer.md
 ```
-After the string match, `--check-support` asks the Gemini Decision 2 API whether each verified quote actually supports the sentence in the answer that cites it (a quote lifted out of context, or a claim stretched beyond it, scores low). Scores below the threshold (default 0.70) fail with exit 1; footnotes no body sentence cites are reported as `UNREFERENCED` and never sent. It needs no extra packages, only the key, and it is off by default.
+After the string match, `--check-support` asks the Gemini Decision 2 API whether each verified quote actually supports the sentence in the answer that cites it (a quote lifted out of context, or a claim stretched beyond it, scores low). Scores below the threshold (default 0.70) fail with exit 1; footnotes no body sentence cites are reported as `UNREFERENCED` and never sent. Image footnotes are never sent either. It needs no extra packages, only the key, and it is off by default.
 
 It is a fast second check for public material, not a substitute for the cold read: it judges one quote against one claim and does not weigh sources or search for counter-evidence. The claim, the quote and an excerpt of the page are sent to Google; on the free tier that data may be used to improve Google's products, so do not run it on private or confidential text.
 
